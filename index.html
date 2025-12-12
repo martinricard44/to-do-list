@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>To-Do Premium Pro</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: "Inter", Arial, sans-serif; }
+body {
+    background: linear-gradient(135deg, #1e1f29, #2b2d42);
+    color: #edf2f4;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 50px 20px;
+}
+.container {
+    background: #2b2d42;
+    width: 100%;
+    max-width: 450px;
+    max-height: 650px;
+    padding: 25px;
+    border-radius: 16px;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+}
+h1 {
+    text-align: center; margin-bottom: 20px;
+    font-weight: 700; font-size: 28px; letter-spacing: 1px;
+}
+.input-group { display: flex; margin-bottom: 15px; }
+input {
+    flex: 1;
+    padding: 14px;
+    border-radius: 10px 0 0 10px;
+    border: none; outline: none;
+    background: #3a3c55;
+    color: #edf2f4; font-size: 15px;
+    transition: background 0.2s;
+}
+input:focus { background: #4a4c6b; }
+button {
+    padding: 14px 20px;
+    border: none;
+    cursor: pointer;
+    background: #EF233C;
+    color: white;
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 0 10px 10px 0;
+    transition: 0.3s;
+}
+button:hover { background: #d90429; }
+.clear { margin-top: 12px; border-radius: 10px; background: #8d99ae; }
+.clear:hover { background: #6c7483; }
+
+ul {
+    list-style: none;
+    margin-top: 5px;
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 5px;
+}
+ul::-webkit-scrollbar { width: 0px; }
+
+li {
+    background: #3a3c55;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.3s;
+}
+li.completed {
+    background: #4a9c59;
+    color: #e0f0d9;
+    text-decoration: line-through;
+}
+li .task-left { display:flex; align-items:center; flex:1; }
+li span { margin-left: 10px; word-break: break-word; }
+
+/* Checkbox premium */
+.checkbox-container {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+}
+.checkbox-container input {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    opacity: 0;
+    cursor: pointer;
+}
+.checkmark {
+    width: 24px;
+    height: 24px;
+    background: #2f3148;
+    border-radius: 8px;
+    border: 2px solid #5a5c78;
+    transition: all 0.25s ease;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.checkbox-container input:checked ~ .checkmark {
+    background: #4CAF50;
+    border-color: #4CAF50;
+    transform: scale(1.05);
+    box-shadow: 0px 0px 10px #4CAF5070;
+}
+.checkmark:after {
+    content: "";
+    width: 6px;
+    height: 12px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.checkbox-container input:checked ~ .checkmark:after { opacity: 1; }
+
+/* Delete icon */
+.deleteBtn {
+    background: transparent;
+    border: none;
+    color: #EF233C;
+    font-size: 26px;
+    cursor: pointer;
+    transition: 0.25s;
+    font-family: 'Material Icons';
+    flex-shrink: 0;
+}
+.deleteBtn:hover {
+    color: #ff4b5f;
+    transform: scale(1.25) rotate(10deg);
+}
+
+@media(max-width:480px){ .container{padding:20px;} }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>Ma Liste de Tâches</h1>
+
+    <div class="input-group">
+        <input id="taskInput" placeholder="Nouvelle tâche...">
+        <button id="addBtn">Ajouter</button>
+    </div>
+
+    <ul id="taskList"></ul>
+
+    <button id="clearBtn" class="clear">Tout effacer</button>
+</div>
+
+
+<script>
+/* -------------------------------------------------------------------------
+   Chargement des tâches enregistrées dans le localStorage
+   -------------------------------------------------------------------------
+   - On récupère les tâches stockées dans le navigateur.
+   - Si aucune tâche n'existe encore, on utilise un tableau vide.
+--------------------------------------------------------------------------- */
+let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+/* Ceci servira pour le drag & drop */
+let draggedIndex = null;
+
+
+/* -------------------------------------------------------------------------
+   Fonction principale : afficher toutes les tâches dans la liste <ul>
+--------------------------------------------------------------------------- */
+function render() {
+
+    /* Récupération de l'élément UL */
+    const list = document.getElementById('taskList');
+    list.innerHTML = ""; /* On efface la liste avant de la reconstruire */
+
+    /* On parcourt toutes les tâches */
+    tasks.forEach((task, index) => {
+
+        /* Création d'un <li> */
+        const li = document.createElement('li');
+        li.draggable = true;  /* Permet le drag & drop */
+
+        /* DRAG START :
+           On mémorise l’index de la tâche que l’on commence à déplacer */
+        li.addEventListener('dragstart', () => draggedIndex = index);
+
+        /* DRAG OVER :
+           Autorise un élément à être déposé ici */
+        li.addEventListener('dragover', e => e.preventDefault());
+
+        /* DROP :
+           On échange la tâche déplacée avec celle où on la dépose */
+        li.addEventListener('drop', () => {
+            const temp = tasks[draggedIndex];
+            tasks.splice(draggedIndex, 1);
+            tasks.splice(index, 0, temp);
+            save();
+            render();
+        });
+
+        /* Conteneur gauche = checkbox + texte */
+        const taskLeft = document.createElement('div');
+        taskLeft.className = 'task-left';
+
+        /* -------------------------------------------------
+           Création de la checkbox premium
+        --------------------------------------------------- */
+        const checkboxDiv = document.createElement('label');
+        checkboxDiv.className = 'checkbox-container';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = task.completed;
+
+        /* Quand on coche ou décoche → on met à jour la tâche */
+        cb.addEventListener('change', () => {
+            task.completed = cb.checked;
+            save();
+            render();
+        });
+
+        const checkmark = document.createElement('span');
+        checkmark.className = 'checkmark';
+
+        checkboxDiv.appendChild(cb);
+        checkboxDiv.appendChild(checkmark);
+
+        /* Texte de la tâche */
+        const text = document.createElement('span');
+        text.textContent = task.text;
+
+        /* Si la tâche est complétée → style spécial */
+        if (task.completed) li.classList.add('completed');
+
+        taskLeft.appendChild(checkboxDiv);
+        taskLeft.appendChild(text);
+
+        /* -------------------------------------------------
+           Bouton supprimer (icône Material Icons)
+        --------------------------------------------------- */
+        const del = document.createElement('button');
+        del.className = 'deleteBtn';
+        del.innerHTML = 'close';
+
+        /* Au clic, on enlève la tâche */
+        del.onclick = () => {
+            tasks.splice(index, 1);
+            save();
+            render();
+        };
+
+        /* On assemble les éléments dans <li> */
+        li.appendChild(taskLeft);
+        li.appendChild(del);
+
+        /* On ajoute la tâche affichée dans la liste UL */
+        list.appendChild(li);
+    });
+}
+
+
+/* -------------------------------------------------------------------------
+   Ajout d’une nouvelle tâche
+--------------------------------------------------------------------------- */
+function addTask() {
+    const input = document.getElementById('taskInput');
+    const value = input.value.trim();
+
+    /* Si aucun texte → on ne fait rien */
+    if (!value) return;
+
+    /* On ajoute un objet tâche */
+    tasks.push({
+        text: value,
+        completed: false
+    });
+
+    save();
+    render();
+
+    /* Efface le champ */
+    input.value = "";
+}
+
+
+/* -------------------------------------------------------------------------
+   Sauvegarde des tâches dans localStorage
+--------------------------------------------------------------------------- */
+function save() {
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+}
+
+
+/* -------------------------------------------------------------------------
+   ÉVÈNEMENTS UTILISATEUR
+--------------------------------------------------------------------------- */
+
+/* Bouton "Ajouter" */
+document.getElementById('addBtn').addEventListener('click', addTask);
+
+/* Bouton "Tout effacer" */
+document.getElementById('clearBtn').addEventListener('click', () => {
+    tasks = [];
+    localStorage.removeItem('tasks');
+    render();
+});
+
+/* Touche Enter dans le champ texte */
+document.getElementById('taskInput').addEventListener('keydown', e => {
+    if (e.key === "Enter") addTask();
+});
+
+
+/* -------------------------------------------------------------------------
+   Affichage initial lors du chargement de la page
+--------------------------------------------------------------------------- */
+render();
+</script>
+
+</body>
+</html>
